@@ -2,15 +2,12 @@ import mongoose from "mongoose";
 import express from 'express'
 import dotenv from 'dotenv'
 import cors from "cors"
+import jwt from "jsonwebtoken";
+import authMiddleware from "./middleware/authMiddleware.js";
 import User from "./models/user.model.js";
 import Accgpa  from "./models/accgpa.model.js";
-import Library from "./models/library.model.js";
-import Lab  from "./models/lab.model.js";
-import Finance from "./models/finance.model.js";
-import Datacell from"./models/datacell.model.js";
 import Clearance from "./models/clearance.model.js";
 import Courses from "./models/courses.model.js";
-import finances from "./models/finance.model.js";
 const app=express();
 app.use(express.json());
 dotenv.config();
@@ -26,37 +23,91 @@ mongoose.connect(process.env.DBURL).then(()=>{
 
 })
 
+/////////////////token testing///////////////
+
+app.get("/protected-test", authMiddleware, async (req, res) => {
+  res.json({
+    message: "You are authenticated",
+    user: req.user
+  });
+});
+
 app.get('/',(req,res)=>{
     res.send("testing");
 })
-///////////////login api//////////////////////////
-app.post('/login',async (req,res)=>{
-   try{
-    const{phoneno,password}=req.body;
-    const user= await User.findOne({
-        phoneno,
-        password
-    });
-    if(!user){
-        return res.status(400).send("invalid credentials");
-    }
-    res.send(user);
-   }catch(err){
-    res.status(500).send(err.message);
-   }
-});
-//////////logout///////////
-app.get("/logout", async (req, res) => {
+
+/////////////// LOGIN API //////////////////////////
+
+app.post("/login", async (req, res) => {
   try {
-    // agar session use ho raha hai
-    if (req.session) {
-      req.session.destroy();
+
+    const { registration_no, password } = req.body;
+
+    if (!registration_no || !password) {
+      return res.status(400).json({
+        message: "Registration number and password are required"
+      });
     }
 
+    const user = await User.findOne({
+      registration_no,
+      password
+    });
+
+    if (!user) {
+      return res.status(401).json({
+        message: "Invalid credentials"
+      });
+    }
+
+    // JWT TOKEN
+    const token = jwt.sign(
+      {
+        userId: user._id,
+        registration_no: user.registration_no,
+        role: user.role
+      },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: "7d"
+      }
+    );
+
+    return res.status(200).json({
+
+      message: "Login successful",
+
+      // JWT TOKEN
+      token: token,
+      user: {
+        id: user._id,
+        name: user.name,
+        registration_no: user.registration_no,
+        phoneno: user.phoneno,
+        department: user.department,
+        role: user.role
+      }
+
+    });
+
+  } catch (error) {
+
+    console.log("LOGIN ERROR:", error);
+
+    return res.status(500).json({
+      message: error.message
+    });
+
+  }
+});
+
+///////////////////logout//////////////////////////////////////
+
+app.post("/logout", authMiddleware, async (req, res) => {
+  try {
     return res.status(200).json({
       message: "Logged out successfully"
     });
-
   } catch (error) {
     return res.status(500).json({
       message: "Logout failed",
@@ -64,7 +115,9 @@ app.get("/logout", async (req, res) => {
     });
   }
 });
-///////signup//////
+
+//////////////////signup//////////////////////////////////////////
+
 app.post('/signup',async(req,res)=>{
     try{
         const{name,registration_no,password,phoneno,department}=req.body;
@@ -90,7 +143,9 @@ app.post('/signup',async(req,res)=>{
         res.status(500).send(err.message);
     }
 });
-//////////////////Account created///////////////
+
+//////////////////////Account created///////////////
+
 app.get('/seed', async (req, res) => {
   try {
 
@@ -193,7 +248,8 @@ app.get('/seed', async (req, res) => {
         password: "cf44",
         department: "Cafeteria",
         role: "cafeteria"
-      }
+      },
+        
     ]);
    
     await Accgpa.insertMany([
@@ -223,79 +279,95 @@ await Courses.insertMany([
  {
    registration_no: "001",
    courseno: "CS101",
-   grade: "B"
+   grade: "B",
+   attemp: 1
  },
  {
    registration_no: "001",
    courseno: "CS102",
-   grade: "A"
+   grade: "A",
+   attemp: 2
  },
   {
    registration_no: "001",
    courseno: "CS103",
-   grade: "C"
+   grade: "C",
+   attemp: 4
  },
 
  {
    registration_no: "002",
    courseno: "CS101",
-   grade: "F"
+   grade: "F",
+   attemp: 1
  },
   {
    registration_no: "002",
    courseno: "CS102",
-   grade: "A"
+   grade: "A",
+   attemp: 4
  },
   {
    registration_no: "002",
    courseno: "CS103",
-   grade: "C"
+   grade: "C",
+   attemp: 5
  },
 
  {
    registration_no: "003",
    courseno: "CS101",
-   grade: "D"
+   grade: "D",
+   attemp: 1
  },
   {
    registration_no: "003",
    courseno: "CS102",
-   grade: "B"
+   grade: "B",
+   attemp: 5
  },
    {
    registration_no: "003",
    courseno: "CS103",
-   grade: "D"
+   grade: "D",
+   attemp: 2
  },
  {
    registration_no: "004",
    courseno: "CS101",
-   grade: "D"
+   grade: "D",
+   attemp: 4
  },
   {
    registration_no: "004",
    courseno: "CS102",
-   grade: "B"
+   grade: "B",
+   attemp: 5
  },
    {
    registration_no: "004",
    courseno: "CS103",
-   grade: "F"
+   grade: "F",
+   attemp: 1
  },
  {
    registration_no: "005",
    courseno: "CS101",
-   grade: "C"
+   grade: "C",
+   attemp: 4
+
  },
   {
    registration_no: "005",
    courseno: "CS102",
-   grade: "F"
+   grade: "F",
+   attemp: 5
  },
    {
    registration_no: "005",
    courseno: "CS103",
-   grade: "F"
+   grade: "F",
+   attemp: 4
  }
  
 
@@ -307,7 +379,9 @@ await Courses.insertMany([
     res.status(500).send(err.message);
   }
 });
-///////////check elegiblity///////////////
+
+////////////////check elegiblity///////////////////////////
+
 app.get('/checkeligibility/:registration_no', async (req,res)=>{
  try{
 
@@ -317,15 +391,15 @@ app.get('/checkeligibility/:registration_no', async (req,res)=>{
       registration_no: regNo
    });
 
-   const failedCourse = await Courses.findOne({
-      registration_no: regNo,
-      grade: "F"
-   });
+   const failedCourses = await Courses.find({
+  registration_no: regNo,
+  grade: "F"
+});
 
-   const eligible =
-      cgpaData &&
-      cgpaData.CGPA >= 2.5 &&
-      !failedCourse;
+  const eligible =
+  cgpaData &&
+  cgpaData.CGPA >= 2.5 &&
+  failedCourses.length === 0;
 
   let reason = "";
 
@@ -335,14 +409,15 @@ if (!cgpaData) {
 else if (cgpaData.CGPA < 2.5) {
   reason = "CGPA is less than 2.5";
 }
-else if (failedCourse) {
+else if (failedCourses.length > 0) {
   reason = "You have failed course(s)";
 }
 
 res.json({
   cgpa: cgpaData?.CGPA,
   eligible,
-  reason
+  reason,
+  failedCourses,
 });
 
  }
@@ -350,7 +425,9 @@ res.json({
    res.status(500).send(err.message);
  }
 });
+
 ////////////CREATE CLEARANCE REQUEST (Student)//////////////////
+
 app.post('/clearancerequest', async (req, res) => {
   try {
 
@@ -374,7 +451,6 @@ if (!user) {
     const clearance = await Clearance.create({
       registration_no,
       name: user.name,
-
       status: {
         finance_status: "pending",
         datacell_status: "pending",
@@ -394,7 +470,9 @@ if (!user) {
     return res.status(500).send(err.message);
   }
 });
-/////////////MY STATUS (Student)///////////////
+
+/////////////MY STATUS (Student)///////////////////////////
+
 app.get('/clearancemy-status/:registration_no', async (req, res) => {
   try {
     const data = await Clearance.findOne({
@@ -411,7 +489,9 @@ app.get('/clearancemy-status/:registration_no', async (req, res) => {
     res.status(500).send(err.message);
   }
 });
+
 /////////////PENDING REQUESTS (Department Head)////////////
+
 app.get("/clearancepending/:role", async (req, res) => {
   try {
 
@@ -427,17 +507,24 @@ app.get("/clearancepending/:role", async (req, res) => {
     res.status(500).send(err.message);
   }
 });
+
 ////////////////APPROVE / REJECT ACTION (Department Head)//////////////
+
 app.post('/clearanceaction', async (req, res) => {
   try {
 
     const { registration_no, role, status, reason } = req.body;
 
     const clearance = await Clearance.findOne({ registration_no });
+    if(!clearance){
+  return res.status(404).send("Clearance not found");
+}
 
     clearance.status[`${role}_status`] = status;
+  
     if(status === "rejected"){
   clearance.status[`${role}_reason`] = reason;
+
 }
     clearance.resend_roles =
 clearance.resend_roles.filter(
@@ -468,6 +555,8 @@ clearance.resend_roles.filter(
   }
 });
 
+//////////////after rejection agin req to depatment////////////
+
 app.post("/requestagain", async (req,res)=>{
   try{
 
@@ -475,6 +564,7 @@ app.post("/requestagain", async (req,res)=>{
 
     const clearance = await Clearance.findOne({
       registration_no
+    
     });
 
     if(!clearance){
@@ -498,16 +588,7 @@ app.post("/requestagain", async (req,res)=>{
   }
 });
 
-app.get("/resendrequests/:role", async (req, res) => {
 
-  const role = req.params.role;
-
-  const data = await Clearance.find({
-    resend_roles: role
-  });
-
-  res.json(data);
-});
 app.get("/rejectedrequests/:role", async (req,res)=>{
 
  try{
@@ -525,4 +606,63 @@ app.get("/rejectedrequests/:role", async (req,res)=>{
    res.status(500).send(err.message);
  }
 
+});
+
+/////////////////////Dipaly C & D grade courses///////////////////////////////////
+
+app.get('/api/lowgradecourses/:registration_no', async (req, res) => {
+    try {
+        const { registration_no } = req.params;
+        const lowGradeCourses = await Courses.find({
+            registration_no: registration_no,
+            grade: { $in: ['C', 'D'] }
+        });
+        res.json({ courses: lowGradeCourses });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+//////////// FORGOT PASSWORD ////////////
+
+app.post("/forgot-password", async (req, res) => {
+  try {
+    const {
+      registration_no,
+      phoneno,
+      newPassword
+    } = req.body;
+
+    if (!registration_no || !phoneno || !newPassword) {
+      return res.status(400).json({
+        message: "All fields are required"
+      });
+    }
+
+    const user = await User.findOne({
+      registration_no,
+      phoneno
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "Registration number or phone number is incorrect"
+      });
+    }
+
+    user.password = newPassword;
+
+    await user.save();
+
+    res.status(200).json({
+      message: "Password reset successfully"
+    });
+
+  } catch (err) {
+    console.log(err);
+
+    res.status(500).json({
+      message: err.message
+    });
+  }
 });

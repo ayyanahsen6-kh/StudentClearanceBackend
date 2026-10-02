@@ -23,7 +23,7 @@ const userSchema=new mongoose.Schema({
     department:{
         type:String,
         required:true,
-        trim:true //e.g, "cs","BBA","EE"
+        trim:true //e.g, "Cs","Gc","SE"
     },
     role:{
         type:String,
@@ -35,7 +35,8 @@ const userSchema=new mongoose.Schema({
             "library",
             "photocopier",
             "report",
-            "cafeteria"
+            "cafeteria",
+
         ],
          default:'student' ///automatically assign if role is not given
  

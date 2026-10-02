@@ -9,6 +9,9 @@ const crsFailSchema=new mongoose.Schema({
         },
         grade:{
             type:String
+        },
+        attemp:{
+         type:Number
         }
 })
 const Courses=mongoose.model("Courses",crsFailSchema)
